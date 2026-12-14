@@ -66,6 +66,18 @@ variable "lambda_timeout_seconds" {
   default     = 30
 }
 
+variable "require_login" {
+  description = "true のとき、画面と API の利用にログインを求める。false にすると、URL を知っている人は誰でも使える"
+  type        = bool
+  default     = true
+}
+
+variable "public_throttle_rate" {
+  description = "require_login = false のときの、API 全体で 1 秒あたりに受け付けるリクエスト数の上限（料金の上限を抑えるため）"
+  type        = number
+  default     = 1
+}
+
 variable "log_retention_days" {
   description = "Lambda のログ（CloudWatch Logs）の保持日数"
   type        = number

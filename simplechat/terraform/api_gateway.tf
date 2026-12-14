@@ -36,8 +36,8 @@ resource "aws_api_gateway_method" "chat_post" {
   rest_api_id   = aws_api_gateway_rest_api.chatbot.id
   resource_id   = aws_api_gateway_resource.chat.id
   http_method   = "POST"
-  authorization = "COGNITO_USER_POOLS"
-  authorizer_id = aws_api_gateway_authorizer.cognito.id
+  authorization = var.require_login ? "COGNITO_USER_POOLS" : "NONE"
+  authorizer_id = var.require_login ? aws_api_gateway_authorizer.cognito.id : null
 }
 
 resource "aws_api_gateway_integration" "chat_post" {
@@ -172,4 +172,17 @@ resource "aws_api_gateway_stage" "prod" {
   rest_api_id   = aws_api_gateway_rest_api.chatbot.id
   deployment_id = aws_api_gateway_deployment.chatbot.id
   stage_name    = "prod"
+}
+
+# ログインを外したときは、誰でも呼べるので、API 全体の呼び出し回数に上限を付ける
+resource "aws_api_gateway_method_settings" "public_throttle" {
+  count       = var.require_login ? 0 : 1
+  rest_api_id = aws_api_gateway_rest_api.chatbot.id
+  stage_name  = aws_api_gateway_stage.prod.stage_name
+  method_path = "*/*"
+
+  settings {
+    throttling_rate_limit  = var.public_throttle_rate
+    throttling_burst_limit = 2
+  }
 }
