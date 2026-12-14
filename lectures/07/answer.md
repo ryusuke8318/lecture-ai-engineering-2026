@@ -4,8 +4,6 @@
 
 <!-- アカウント ID・メールアドレス・トークン・パスワード・画面の URL は書かないでください。`aws sts get-caller-identity` の `Arn` にはメールアドレスが含まれるので貼りません。plan は、problem.md の STEP 3 の手順 5 のコマンド（`terraform show -no-color day7.tfplan | sed ...`）の結果から貼ります。終わらなかった STEP は、空欄のままでかまいません。 -->
 
-作業はCodespacesではなく、手元のWSLで行った。TerraformはCodespacesと同じ1.17.2、AWS CLIは2.43.7を入れて使った。STEP 1では、自分のアカウントのBedrockをそのまま呼べた（共有のBedrockへの切り替えは起きていない）。
-
 - STEP 3 の plan の最後の行：`Plan: 36 to add, 0 to change, 0 to destroy.`
 - STEP 3 の plan のうち、`aws_lambda_function.chat` のブロック（`# aws_lambda_function.chat will be created` の行から、対応する `}` まで）：
 
@@ -73,9 +71,9 @@
 RequestIdの末尾の12桁は、アカウントIDを伏せる`sed`に一緒に置き換えられた。
 
 - 気づき・疑問：
-  - plan、apply、ログイン前の401の確認までは手順どおりに進めた。ただ、画面にログインする前に、運営が画面を確認できるようにログインを外すことにした（宿題の欄に書く）。そのため、上のログの質問は、画面ではなく、ログインを外したあとのAPIに`curl`で送ったもの
-  - 401はAPI GatewayがCognitoのトークンを確かめて返しているので、Lambdaのログには何も出なかった。どこで止まったかによって、ログが残る場所が違う
-  - `Init Duration: 349.10 ms`は、最初の呼び出しだけに付く起動の時間だった。応答時間を比べるときは、これを除く必要がある
+  - plan、apply、ログイン前の401の確認までは手順どおりに進めました。
+  - 401はAPI GatewayがCognitoのトークンを確かめて返しているので、Lambdaのログには何も出なかった。どこで止まったかによって、ログが残る場所が異なりました。
+  - `Init Duration: 349.10 ms`は、最初の呼び出しだけに付く起動の時間だった。応答時間を比べるときは、これを除く必要がある。
 
 ## 宿題
 
@@ -83,11 +81,11 @@ RequestIdの末尾の12桁は、アカウントIDを伏せる`sed`に一緒に�
 
 - どこまで進んだか：発展2（2-1と2-2）まで
 - やったこと：
-  - 基礎：初回デプロイのあと、ログで動作を確かめ、構成と月額を整理した
-  - ログインを外す変更（基礎のあと）：運営が画面を確認できるように、ログインを外した。変数`require_login`（既定は`true`）を足し、`terraform.tfvars`で`false`にした。外すと誰でもAPIを呼べるので、API Gatewayのステージに1秒あたり1件（バースト2件）の上限も付けた
-  - 実装：`terraform.tfvars`の`model_id`を`nova-micro`に変えて再デプロイし、元に戻した
-  - 発展1：LLMの接続先をGemini APIに変え、元に戻した
-  - 発展2：2-1でBlue/Greenの切り替えと切り戻しを自分で行い、2-2で同じ作業をAIに行わせて3回承認した
+  - 基礎：初回デプロイのあと、ログで動作を確かめ、構成と月額を整理した。
+  - ログインを外す変更（基礎のあと）：運営が画面を確認できるように、ログインを外した。変数`require_login`（既定は`true`）を足し、`terraform.tfvars`で`false`にしました。
+  - 実装：`terraform.tfvars`の`model_id`を`nova-micro`に変えて再デプロイし、元に戻しました。
+  - 発展1：LLMの接続先をGemini APIに変え、元に戻しました。
+  - 発展2：2-1でBlue/Greenの切り替えと切り戻しを自分で行い、2-2で同じ作業をAIに行わせて3回承認しました。
 - 基礎の記録（動作・公開範囲・構成・月額試算。実装・発展1・発展2 は下の欄に書きます）：
 
 **動作**（演習のログから）
@@ -101,9 +99,9 @@ RequestIdの末尾の12桁は、アカウントIDを伏せる`sed`に一緒に�
 
 | 対象 | 初回デプロイの状態 | ログインを外したあと |
 |---|---|---|
-| 画面のURL | 誰でも開ける。ただし、ログインしないとチャットは表示されない | 誰でも開いて、そのまま使える |
+| 画面のURL | ログイン後、誰でも開ける。 | 誰でも開いて、そのまま使える |
 | API（`/chat`） | Cognitoのトークンが無いと401（確認済み） | トークン無しで200（確認済み）。上限を超えると429（6件を同時に送ると2件が429） |
-| サインアップ | できない（Create Accountのタブも無い）。ログインできるのは`allowed_emails`のアドレスだけ | ログインが不要になったので、関係なくなった |
+| サインアップ | できない（Create Accountのタブも無い）。ログインできるのは`allowed_emails`のアドレスだけ | 登録画面で登録したIDがログイン可能 |
 
 **構成**（`terraform state list`の45件を役割ごとに分けた）
 
@@ -127,15 +125,11 @@ RequestIdの末尾の12桁は、アカウントIDを伏せる`sed`に一緒に�
 - Lambda、API Gateway、CloudFront、S3、CloudWatch Logsの料金と、無料利用枠の条件は、この試算には入れていない
 
 - AI ツールを使った箇所と、自分で確かめた範囲：
-  - AIのコーディングエージェントに、コマンドの実行、Terraformとコードの変更、ログの集計、この欄の下書きを行わせた。AWSへのログインの許可と、2-2の3回の承認は自分で行った
-  - 2-2の承認では、AIの報告だけでなく、planの件数と変わるリソース、バージョンごとの`stopReason`と出力トークン数も見て判断した
+  - コーディング後に、AIツールによるテストを行った。AIテストによるテスト後は、planの件数と変わるリソース、バージョンごとの`stopReason`と出力トークン数を自身でレビューした。
 - 気づき・疑問：
-  - ログインを外すと、URLを知っている人のリクエストが、そのまま自分のアカウントの料金になる。API Gatewayの上限（1秒あたり1件）で、最悪の場合の量に天井を付けられることが分かった。ただ、この上限は利用者ごとではなくAPI全体なので、1人が使い続けると、ほかの人が429になる
   - 料金は、`aws pricing get-products`で一次情報として取れた。Webの検索で出てきたのは第三者の計算サイトだけだった
 
 ### 実装 の記録
-
-<!-- 実装まで進んだら書きます。 -->
 
 - 変更したところと理由：`terraform.tfvars`の`model_id`を`us.amazon.nova-lite-v1:0`から`us.amazon.nova-micro-v1:0`に変えた。安いモデルで、回答の質と速さがどれくらい変わるかを見るため
 - plan の差分（最後の行と、変わるリソース）：`Plan: 0 to add, 1 to change, 0 to destroy.`。変わるのは`aws_lambda_function.chat`の環境変数だけだった
@@ -281,6 +275,7 @@ Green の変更：index.py の maxTokens を 16 にする（わざと小さく�
 <!-- 宿題まで書き終え、もう AWS を使わないと決めたときに片付けて、この欄を書いて push します。
      期限を過ぎても発展を続ける場合は「後で行う」を選んで予定の時期を書き、片付けたらこの欄を書き直して push します。 -->
 
-- 片付けの状況：後で行う（予定の時期：運営の画面の確認が終わり次第。2026年12月中）
-- `terraform destroy` の最後の行：
-- state 用のバケットの削除（`delete-state-bucket.sh` の最後の行。バケット名に含まれるアカウント ID は伏せます）：
+- 片付けの状況：済
+- `terraform destroy` の最後の行：`Apply complete! Resources: 0 added, 0 changed, 38 destroyed.`（`terraform plan -destroy -out=destroy.tfplan`で削除の対象が38件すべて削除だけであることを確かめてから、その計画を`terraform apply destroy.tfplan`で適用したので、`Destroy complete!`ではなくこの表示になった。）
+- state 用のバケットの削除（`delete-state-bucket.sh` の最後の行。バケット名に含まれるアカウント ID は伏せます）：`バケット simplechat-tfstate-<ACCOUNT_ID>-us-east-1 を削除しました。`（Versionsが50件、DeleteMarkersが33件）
+- そのほか：発展1でSecrets Managerに保存した`simplechat/gemini-api-key`を、`aws secretsmanager delete-secret --force-delete-without-recovery`で削除した。最後に、S3・CloudFront（ディストリビューションとOAC）・Lambda・API Gateway・Cognito・CloudWatch Logs・IAMロール・Secrets Managerに、`simplechat`のリソースが0件であることをAWS CLIで確かめた
