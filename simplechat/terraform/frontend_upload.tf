@@ -73,5 +73,6 @@ resource "aws_s3_object" "config_js" {
     user_pool_id        = aws_cognito_user_pool.chatbot.id
     user_pool_client_id = aws_cognito_user_pool_client.chatbot.id
     region              = data.aws_region.current.region
+    require_login       = var.require_login
   })
 }

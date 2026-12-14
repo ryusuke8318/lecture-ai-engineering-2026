@@ -36,8 +36,8 @@ resource "aws_api_gateway_method" "chat_post" {
   rest_api_id   = aws_api_gateway_rest_api.chatbot.id
   resource_id   = aws_api_gateway_resource.chat.id
   http_method   = "POST"
-  authorization = "COGNITO_USER_POOLS"
-  authorizer_id = aws_api_gateway_authorizer.cognito.id
+  authorization = var.require_login ? "COGNITO_USER_POOLS" : "NONE"
+  authorizer_id = var.require_login ? aws_api_gateway_authorizer.cognito.id : null
 }
 
 resource "aws_api_gateway_integration" "chat_post" {
@@ -46,7 +46,7 @@ resource "aws_api_gateway_integration" "chat_post" {
   http_method             = aws_api_gateway_method.chat_post.http_method
   type                    = "AWS_PROXY" # リクエストをそのまま Lambda に渡す
   integration_http_method = "POST"
-  uri                     = aws_lambda_function.chat.invoke_arn
+  uri                     = aws_lambda_alias.live.invoke_arn
 }
 
 # API Gateway から Lambda を呼び出す許可
@@ -56,6 +56,7 @@ resource "aws_lambda_permission" "api_gateway" {
   function_name = aws_lambda_function.chat.function_name
   principal     = "apigateway.amazonaws.com"
   source_arn    = "${aws_api_gateway_rest_api.chatbot.execution_arn}/*/POST/chat"
+  qualifier     = aws_lambda_alias.live.name
 }
 
 # ---------- OPTIONS（CORS プリフライト）----------
@@ -172,4 +173,17 @@ resource "aws_api_gateway_stage" "prod" {
   rest_api_id   = aws_api_gateway_rest_api.chatbot.id
   deployment_id = aws_api_gateway_deployment.chatbot.id
   stage_name    = "prod"
+}
+
+# ログインを外したときは、誰でも呼べるので、API 全体の呼び出し回数に上限を付ける
+resource "aws_api_gateway_method_settings" "public_throttle" {
+  count       = var.require_login ? 0 : 1
+  rest_api_id = aws_api_gateway_rest_api.chatbot.id
+  stage_name  = aws_api_gateway_stage.prod.stage_name
+  method_path = "*/*"
+
+  settings {
+    throttling_rate_limit  = var.public_throttle_rate
+    throttling_burst_limit = 2
+  }
 }

@@ -16,6 +16,7 @@ const loadConfig = () => {
       userPoolId: window.REACT_APP_CONFIG.userPoolId,
       userPoolClientId: window.REACT_APP_CONFIG.userPoolClientId,
       region: window.REACT_APP_CONFIG.region,
+      requireLogin: window.REACT_APP_CONFIG.requireLogin !== false,
     };
   }
   
@@ -25,6 +26,7 @@ const loadConfig = () => {
     userPoolId: import.meta.env.VITE_USER_POOL_ID || 'YOUR_USER_POOL_ID',
     userPoolClientId: import.meta.env.VITE_USER_POOL_CLIENT_ID || 'YOUR_USER_POOL_CLIENT_ID',
     region: import.meta.env.VITE_REGION || 'us-east-1',
+    requireLogin: import.meta.env.VITE_REQUIRE_LOGIN !== 'false',
   };
 };
 
@@ -71,22 +73,21 @@ function ChatInterface({ signOut, user }) {
     setError(null);
 
     try {
-      // 認証トークンを取得
-      const { tokens } = await fetchAuthSession();
-      const idToken = tokens?.idToken?.toString();
-      if (!idToken) {
-        throw new Error('ログインの期限が切れました。ログインし直してください');
+      // 認証トークンを取得（ログインを外しているときは送らない）
+      const headers = { 'Content-Type': 'application/json' };
+      if (config.requireLogin) {
+        const { tokens } = await fetchAuthSession();
+        const idToken = tokens?.idToken?.toString();
+        if (!idToken) {
+          throw new Error('ログインの期限が切れました。ログインし直してください');
+        }
+        headers['Authorization'] = idToken;
       }
 
       const response = await axios.post(config.apiEndpoint, {
         message: userMessage,
         conversationHistory: messages
-      }, {
-        headers: {
-          'Authorization': idToken,
-          'Content-Type': 'application/json'
-        }
-      });
+      }, { headers });
 
       if (response.data.success) {
         setMessages(prev => [...prev, { role: 'assistant', content: response.data.response }]);
@@ -114,9 +115,11 @@ function ChatInterface({ signOut, user }) {
           <button className="clear-button" onClick={clearConversation}>
             会話をクリア
           </button>
-          <button className="logout-button" onClick={signOut}>
-            ログアウト ({user?.signInDetails?.loginId ?? user?.username})
-          </button>
+          {signOut && (
+            <button className="logout-button" onClick={signOut}>
+              ログアウト ({user?.signInDetails?.loginId ?? user?.username})
+            </button>
+          )}
         </div>
       </header>
       
@@ -185,6 +188,10 @@ function ChatInterface({ signOut, user }) {
 }
 
 function App() {
+  // ログインを外しているときは、ログイン画面を出さずにチャットを表示する
+  if (!config.requireLogin) {
+    return <ChatInterface />;
+  }
   return (
     // サインアップは Cognito 側で禁止しているので、「Create Account」タブを出さない。
     // ログインできるのは、terraform.tfvars の allowed_emails のアドレスだけ。

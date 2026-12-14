@@ -66,8 +66,37 @@ variable "lambda_timeout_seconds" {
   default     = 30
 }
 
+variable "require_login" {
+  description = "true のとき、画面と API の利用にログインを求める。false にすると、URL を知っている人は誰でも使える"
+  type        = bool
+  default     = true
+}
+
+variable "public_throttle_rate" {
+  description = "require_login = false のときの、API 全体で 1 秒あたりに受け付けるリクエスト数の上限（料金の上限を抑えるため）"
+  type        = number
+  default     = 1
+}
+
 variable "log_retention_days" {
   description = "Lambda のログ（CloudWatch Logs）の保持日数"
   type        = number
   default     = 7
+}
+
+variable "stable_version" {
+  description = "エイリアス live が主に指すバージョン（Blue）。null のときは最新のバージョン"
+  type        = string
+  default     = null
+}
+
+variable "canary_weight" {
+  description = "最新のバージョン（Green）に振り分ける割合（0 以上 1 未満）"
+  type        = number
+  default     = 0
+
+  validation {
+    condition     = var.canary_weight >= 0 && var.canary_weight < 1
+    error_message = "canary_weight は 0 以上 1 未満にしてください。"
+  }
 }
